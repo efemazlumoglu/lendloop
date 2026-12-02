@@ -1,0 +1,60 @@
+{
+  "name": "LendLoop Request Notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-request",
+        "responseMode": "lastNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "a1c2e3f4-1111-4b2a-9c01-requestwebhook",
+      "name": "Request webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "lendloop-request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.LENDLOOP_SHARED_SECRET;\nif (!secret) {\n  throw new Error('LENDLOOP_SHARED_SECRET is not set');\n}\nconst req = $input.first();\nconst headers = req.headers ?? req.json?.headers ?? {};\nconst timestamp = headers['x-lendloop-timestamp'] || headers['X-Lendloop-Timestamp'];\nconst signature = headers['x-lendloop-signature'] || headers['X-Lendloop-Signature'];\nconst rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.json ?? req.body ?? {});\nif (!timestamp || !signature) {\n  throw new Error('Missing signature headers');\n}\nconst age = Math.abs(Date.now() - Number(timestamp));\nif (!Number.isFinite(Number(timestamp)) || age > 5 * 60 * 1000) {\n  throw new Error('Timestamp outside allowed window');\n}\nconst expected = 'sha256=' + crypto.createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');\nconst given = String(signature).startsWith('sha256=') ? String(signature) : `sha256=${signature}`;\nif (expected.length !== given.length) {\n  throw new Error('Signature mismatch');\n}\nlet mismatch = 0;\nfor (let i = 0; i < expected.length; i++) {\n  mismatch |= expected.charCodeAt(i) ^ given.charCodeAt(i);\n}\nif (mismatch !== 0) {\n  throw new Error('Signature mismatch');\n}\nconst payload = typeof req.json === 'object' && req.json ? req.json : JSON.parse(rawBody);\nconst notice = {\n  eventId: payload.eventId,\n  type: payload.type,\n  toolName: payload.toolName,\n  status: payload.status,\n  startDate: payload.startDate,\n  endDate: payload.endDate,\n  recipientRole: payload.recipientRole,\n};\nconsole.log(JSON.stringify({ source: 'lendloop-request-notice', ...notice }));\nreturn [{ json: { ok: true, notice } }];"
+      },
+      "id": "a1c2e3f4-1111-4b2a-9c02-verifysignature",
+      "name": "Verify and notify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 0],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Request webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify and notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "a1c2e3f4-3333-4b2a-9c00-errorhandler",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "a1c2e3f4-1111-4b2a-9c99-requestversion",
+  "id": "a1c2e3f4-1111-4b2a-9c00-requestflow",
+  "tags": [
+    {
+      "name": "lendloop"
+    }
+  ]
+}

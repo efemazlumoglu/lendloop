@@ -1,0 +1,48 @@
+{
+  "name": "LendLoop Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c3e4f5a6-3333-4b2a-9c01-errortrigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $json;\nconst workflowName = item.workflow?.name ?? 'unknown-workflow';\nconst executionId = item.execution?.id ?? 'unknown-execution';\nconst message = item.execution?.error?.message ?? item.error?.message ?? 'unknown-error';\nconsole.log(JSON.stringify({\n  source: 'lendloop-n8n-error',\n  workflowName,\n  executionId,\n  message,\n}));\nreturn [{ json: { workflowName, executionId, message } }];"
+      },
+      "id": "c3e4f5a6-3333-4b2a-9c02-logerror",
+      "name": "Log failure without payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Log failure without payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "c3e4f5a6-3333-4b2a-9c99-errorversion",
+  "id": "a1c2e3f4-3333-4b2a-9c00-errorhandler",
+  "tags": [
+    {
+      "name": "lendloop"
+    }
+  ]
+}
